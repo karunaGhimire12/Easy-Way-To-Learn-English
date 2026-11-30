@@ -1,5 +1,8 @@
 #backend/app/vocabulary/helpers.py
 
+from difflib import get_close_matches
+
+#Extract data from api and transform data
 def extract_definitions(api_data:list)-> list:
     extracted=[]
 
@@ -111,5 +114,46 @@ def extract_relations(api_data:list)->list:
 
 
 
+def process_word_data(api_data:list)->dict|None :
+    if not api_data  :
+        return None
 
-            
+
+    word=api_data[0].get("word")
+
+    if not word:
+        return None
+
+
+    return{
+        "word":word,
+        "definitions":extract_definitions(api_data),
+        "pronunciations":extract_pronunciations(api_data),
+        "relations":extract_relations(api_data)
+    }
+
+
+#suggest similar word to user when user make mistake during typing spelling 
+
+def suggest_similar_words(search_word:str,available_words:list[str]):
+    search_word=search_word.strip().lower()
+
+
+    suggestions=get_close_matches(
+        search_word,
+        available_words,
+        n=3,
+        cutoff=0.6
+    )
+
+
+    return suggestions
+
+
+
+# suggestions = suggest_similar_words(
+#     "beutiful",
+#     ["beautiful", "beauty", "beneficial", "butterfly"]
+# )
+
+# print(suggestions)
