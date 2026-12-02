@@ -1,10 +1,11 @@
+#backend/app/auth/schemas.py 
+
 from pydantic import BaseModel,EmailStr
 
 class UserRegister(BaseModel):
     name:str
     email:EmailStr
     password:str
-
 
 
 class Userlogin(BaseModel):
@@ -14,3 +15,4 @@ class Userlogin(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token:str
+
