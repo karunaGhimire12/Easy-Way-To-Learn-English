@@ -41,3 +41,9 @@ class VocabularyResponse(BaseModel):
     relations: list[VocabularyRelationSchema] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class VocabularySearchResponse(BaseModel):
+    message: str
+    vocabulary: Optional[VocabularyResponse] = None
+    suggestions: list[str] = Field(default_factory=list)

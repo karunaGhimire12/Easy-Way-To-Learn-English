@@ -3,7 +3,8 @@ from  sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Vocabulary 
-from app.vocabulary.schemas import VocabularyResponse
+from app.vocabulary.service import search_word
+from app.vocabulary.schemas import VocabularySearchResponse
 
 
 router=APIRouter(
@@ -19,21 +20,13 @@ def vocabulary_home():
 }
 
 
-@router.get("/{word}",response_model=VocabularyResponse)
-def search_vocabulary(
+@router.get("/{word}",response_model=VocabularySearchResponse)
+async def search_vocabulary(
     word:str,
     db:Session=Depends(get_db)
 ):
-    searched_word=word.strip().lower()
+    result=await search_word(db,word)
 
-    vocabulary=db.query(Vocabulary).filter(
-        Vocabulary.word== searched_word
-    ).first()
+    return result 
 
-    if vocabulary is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Sorry, we couldn't find this word."
-        )
-
-    return vocabulary
+   
