@@ -1,4 +1,4 @@
-from sqlalchemy import Column,Integer,String,DateTime,ForeignKey
+from sqlalchemy import Column,Integer,String,DateTime,ForeignKey,UniqueConstraint
 from sqlalchemy.sql import func
 from .database import Base 
 from sqlalchemy.orm import relationship 
@@ -22,6 +22,12 @@ class User(Base):
 
 
     created_at=Column(DateTime(timezone=True),server_default=func.now())
+
+    learning_progress=relationship("UserLearningProgress",
+                                   back_populates="user",
+                                   uselist=False,
+                                   cascade="all, delete-orphan"
+                                   )
 
 
 class RevokedToken(Base):
@@ -62,8 +68,12 @@ class Vocabulary(Base):
     "VocabularyRelation",
     back_populates="vocabulary",
     cascade="all, delete-orphan"
-)
+    )
 
+    curriculum_entries=relationship(
+        "DailyCurriculumWord",
+        back_populates="vocabulary"
+    )
 
 
 #Vocabulary Definition Model
@@ -126,4 +136,111 @@ class VocabularyRelation(Base):
     vocabulary=relationship(
         "Vocabulary",
         back_populates="relations"
+    )
+
+
+#model for daily-learning and tracking of learning progress(curriculum model)
+
+class DailyCurriculum(Base):
+    __tablename__="daily_curriculum"
+
+    id=Column(Integer,primary_key=True,index=True)
+    day_number=Column(Integer,unique=True,index=True,nullable=False)
+    title=Column(String,nullable=False)
+    description=Column(String,nullable=True)
+
+    create_at=Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    user_progress=relationship(
+        "UserLearningProgress",
+        back_populates="current_curriculum"
+    )
+
+    curriculum_words=relationship(
+        "DailyCurriculumWord",
+        back_populates="curriculum",
+        cascade="all,delete-orphan"
+    )
+
+
+class DailyCurriculumWord(Base):
+    __tablename__="daily_curriculum_words"
+
+    __table_args=(
+        UniqueConstraint(
+            "curriculum_id",
+            "vocabulary_id",
+            name="uq_curriculum_vocabulary"
+        ),
+        UniqueConstraint(
+            "curriculum_id",
+            "position",
+            name="uq_curriculum_position"
+        ),
+        
+    )
+
+    id=Column(Integer,index=True,primary_key=True)
+
+    curriculum_id=Column(Integer,ForeignKey("daily_curriculum.id"),nullable=False
+)
+
+    vocabulary_id=Column(Integer,
+                         ForeignKey("vocabulary.id"),
+                         nullable=False)
+
+    position=Column(Integer,nullable=False)
+
+    curriculum=relationship(
+        "DailyCurriculum",
+        back_populates="curriculum_words"
+    )
+
+    vocabulary=relationship(
+        "Vocabulary",
+        back_populates="curriculum_entries"
+    )
+
+
+#User learning progress model 
+class UserLearningProgress(Base):
+    __tablename__="user_learning_progress"
+
+    id=Column(Integer,primary_key=True,index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        unique=True,
+        nullable=False
+    )
+
+    current_curriculum_id=Column(
+        Integer,
+        ForeignKey("daily_curriculum.id"),
+        nullable=False
+    )
+    completed_days = Column(Integer, default=0, nullable=False)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    user=relationship(
+        "User",
+        back_populates="learning_progress"
+    )
+
+    current_curriculum=relationship(
+        "DailyCurriculum",
+        back_populates="user_progress"
     )
