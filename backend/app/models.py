@@ -1,4 +1,4 @@
-from sqlalchemy import Column,Integer,String,DateTime,ForeignKey,UniqueConstraint
+from sqlalchemy import Column,Integer,Date,String,DateTime,ForeignKey,UniqueConstraint,Boolean
 from sqlalchemy.sql import func
 from .database import Base 
 from sqlalchemy.orm import relationship 
@@ -13,15 +13,24 @@ class User(Base):
 
     password_hash=Column(String,nullable=True)
 
-    auth_provider=Column(String,default="local")
+    auth_provider=Column(String,default="local",nullable=False)
     google_id=Column(String,unique=True,nullable=True)
 
-    level=Column(String,default="Beginner")
-    xp=Column(Integer,default=0)
-    streak=Column(Integer,default=0)
-
+    level=Column(String,default="Beginner",nullable=False)
+    xp=Column(Integer,default=0,nullable=False)
+    streak=Column(Integer,default=0,nullable=False)
+    streak_freeze_available=Column(Integer,default=1,nullable=False)
+    last_activity_date=Column(Date,nullable=True)
 
     created_at=Column(DateTime(timezone=True),server_default=func.now())
+
+    updated_at=Column(
+        DateTime(timezone=True),
+        onupdate=func.now(),
+        nullable=True
+    )
+
+
 
     learning_progress=relationship("UserLearningProgress",
                                    back_populates="user",
@@ -149,7 +158,7 @@ class DailyCurriculum(Base):
     title=Column(String,nullable=False)
     description=Column(String,nullable=True)
 
-    create_at=Column(
+    created_at=Column(
         DateTime(timezone=True),
         server_default=func.now()
     )
@@ -222,7 +231,9 @@ class UserLearningProgress(Base):
         ForeignKey("daily_curriculum.id"),
         nullable=False
     )
+    daily_word_goal=Column(Integer,default=5,nullable=False)
     completed_days = Column(Integer, default=0, nullable=False)
+    completed_word_count=Column(Integer,default=0,nullable=False)
 
     created_at = Column(
         DateTime(timezone=True),
@@ -235,6 +246,11 @@ class UserLearningProgress(Base):
         onupdate=func.now()
     )
 
+    last_completed_date = Column(
+    Date,
+    nullable=True
+ )
+
     user=relationship(
         "User",
         back_populates="learning_progress"
@@ -243,4 +259,45 @@ class UserLearningProgress(Base):
     current_curriculum=relationship(
         "DailyCurriculum",
         back_populates="user_progress"
+    )
+
+
+
+class DailyQuizAttempt(Base):
+    __tablename__ = "daily_quiz_attempts"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    curriculum_id = Column(
+        Integer,
+        ForeignKey("daily_curriculum.id"),
+        nullable=False
+    )
+
+    quiz_date = Column(Date, nullable=False)
+
+    score = Column(Integer, default=0, nullable=False)
+
+    total_questions = Column(Integer, nullable=False)
+
+    is_completed = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    started_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    completed_at = Column(
+        DateTime(timezone=True),
+        nullable=True
     )
