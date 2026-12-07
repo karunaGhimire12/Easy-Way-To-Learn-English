@@ -1,4 +1,5 @@
 
+#backend/app/vocabulary/schemas.py 
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 

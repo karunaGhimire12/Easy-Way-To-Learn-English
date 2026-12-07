@@ -301,3 +301,131 @@ class DailyQuizAttempt(Base):
         DateTime(timezone=True),
         nullable=True
     )
+
+
+class DailyQuizQuestion(Base):
+    __tablename__ = "daily_quiz_questions"
+    __table_args__=(
+        UniqueConstraint(
+            "curriculum_id",
+            "position",
+            name="uq_quiz_curriculum_position"
+        ),
+    )
+    id = Column(Integer, primary_key=True, index=True)
+
+    curriculum_id = Column(
+        Integer,
+        ForeignKey("daily_curriculum.id"),
+        nullable=False
+    )
+
+    question_text = Column(String, nullable=False)
+
+    question_type = Column(
+        String,
+        nullable=False
+    )
+
+    explanation = Column(String, nullable=True)
+
+    position = Column(Integer, nullable=False)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+
+class DailyQuizOption(Base):
+    __tablename__ = "daily_quiz_options"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    question_id = Column(
+        Integer,
+        ForeignKey("daily_quiz_questions.id"),
+        nullable=False
+    )
+
+    option_text = Column(String, nullable=False)
+
+    is_correct = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+
+class DailyQuizAcceptedAnswer(Base):
+    __tablename__ = "daily_quiz_accepted_answers"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    question_id = Column(
+        Integer,
+        ForeignKey("daily_quiz_questions.id"),
+        nullable=False
+    )
+
+    accepted_answer = Column(
+        String,
+        nullable=False
+    )
+
+
+
+
+class DailyQuizAnswer(Base):
+    __tablename__ = "daily_quiz_answers"
+
+    __table_args__=(
+        UniqueConstraint(
+            "attempt_id",
+            "question_id",
+            name="uq_attempt_question"
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    attempt_id = Column(
+        Integer,
+        ForeignKey("daily_quiz_attempts.id"),
+        nullable=False
+    )
+
+    question_id = Column(
+        Integer,
+        ForeignKey("daily_quiz_questions.id"),
+        nullable=False
+    )
+
+    selected_option_id = Column(
+        Integer,
+        ForeignKey("daily_quiz_options.id"),
+        nullable=True
+    )
+
+    submitted_answer = Column(
+        String,
+        nullable=True
+    )
+
+    is_correct = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    attempt_count = Column(
+        Integer,
+        default=1,
+        nullable=False
+    )
+
+    xp_earned = Column(
+        Integer,
+        default=0,
+        nullable=False
+    )
