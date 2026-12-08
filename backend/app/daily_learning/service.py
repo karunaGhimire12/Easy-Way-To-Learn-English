@@ -149,107 +149,165 @@ def create_quiz_attempt(
 
     return attempt
 
+
 def submit_quiz_answer(
-        db:Session,
-        user:User,
-        attempt_id:int,
-        question_id:int,
-        selected_option_id:Optional[int]=None,
-        submitted_answer:Optional[str]=None
+    db: Session,
+    user: User,
+    attempt_id: int,
+    question_id: int,
+    selected_option_id: Optional[int] = None,
+    submitted_answer: Optional[str] = None
 ):
-    
-    attempt=(
-        db.query(DailyQuizAttempt)
-        .filter(
-            DailyQuizAttempt.id==attempt_id,
-            DailyQuizAttempt.user_id==user.id
-        )
-        .first()
-    )
-
-    if not attempt:
-        raise ValueError("Quiz attempt not found.")
-
-    if attempt.is_completed:
-        raise ValueError("This quiz has already been completed")
-
-    question=(
-        db.query(DailyQuizQuestion)
-        .filter(
-            DailyQuizQuestion.id==question_id,
-            DailyQuizQuestion.curriculum_id==attempt.curriculum_id
-        )
-        .first()
-    )
-
-    if not question:
-        raise ValueError("Question not found in this")
-
-
-    #Check whether the user has already answered corrrectly 
-    existing_answer=(
-        db.query(DailyQuizAnswer)
-        .filter(
-            DailyQuizAnswer.attempt_id==attempt.id,
-            DailyQuizAnswer.question_id==question.id
-        )
-    )
-
-    if existing_answer and existing_answer.is_correct:
-        raise ValueError("you have already answered this question correctly.")
-    
-    if question.question_type == "mcq":
-
-        if selected_option_id is None:
-            raise ValueError("Please select an option.")
-
-        if submitted_answer is not None:
-            raise ValueError("MCQ questions require an option, not text.")
-
-    elif question.question_type == "fill_blank":
-
-        if not submitted_answer or not submitted_answer.strip():
-            raise ValueError("Please enter your answer.")
-
-        if selected_option_id is not None:
-            raise ValueError("Fill-in-the-blank questions require text, not an option.")
-
-    else:
-        raise ValueError("Unsupported question type.")
-
-    #check whether the answer is correct 
-
-    if question.question_type=="mcq":
-        option=(
-            db.query(DailyQuizOption)
+    try:
+        # Step 1: Find the quiz attempt belonging to this user
+        attempt = (
+            db.query(DailyQuizAttempt)
             .filter(
-                DailyQuizOption.id==selected_option_id,
-                DailyQuizOption.question_id==question.id
+                DailyQuizAttempt.id == attempt_id,
+                DailyQuizAttempt.user_id == user.id
             )
             .first()
         )
 
-        if not option:
-            raise ValueError ("Invalid option selected.")
+        if not attempt:
+            raise ValueError("Quiz attempt not found.")
 
-        is_correct=option.is_correct
+        if attempt.is_completed:
+            raise ValueError("This quiz has already been completed.")
 
-    elif question.question_type == "fill_blank":
-
-        accepted_answers = (
-            db.query(DailyQuizAcceptedAnswer)
+        # Step 2: Find the question belonging to this quiz
+        question = (
+            db.query(DailyQuizQuestion)
             .filter(
-                DailyQuizAcceptedAnswer.question_id == question.id
+                DailyQuizQuestion.id == question_id,
+                DailyQuizQuestion.curriculum_id == attempt.curriculum_id
             )
-            .all()
+            .first()
         )
 
-        user_answer = submitted_answer.strip().lower()
+        if not question:
+            raise ValueError("Question not found in this quiz.")
 
-        is_correct = any(
-            user_answer == answer.accepted_answer.strip().lower()
-            for answer in accepted_answers
+        # Step 3: Find an existing answer record
+        existing_answer = (
+            db.query(DailyQuizAnswer)
+            .filter(
+                DailyQuizAnswer.attempt_id == attempt.id,
+                DailyQuizAnswer.question_id == question.id
+            )
+            .first()
         )
+
+        if existing_answer and existing_answer.is_correct:
+            raise ValueError(
+                "You have already answered this question correctly."
+            )
+
+        # Step 4: Validate answer type
+        if question.question_type == "mcq":
+
+            if selected_option_id is None:
+                raise ValueError("Please select an option.")
+
+            if submitted_answer is not None:
+                raise ValueError("MCQ questions require an option, not text.")
+
+        elif question.question_type == "fill_blank":
+
+            if not submitted_answer or not submitted_answer.strip():
+                raise ValueError("Please enter your answer.")
+
+            if selected_option_id is not None:
+                raise ValueError(
+                    "Fill-in-the-blank questions require text, not an option."
+                )
+
+        else:
+            raise ValueError("Unsupported question type.")
+
+        # Step 5: Check whether the answer is correct
+        if question.question_type == "mcq":
+
+            option = (
+                db.query(DailyQuizOption)
+                .filter(
+                    DailyQuizOption.id == selected_option_id,
+                    DailyQuizOption.question_id == question.id
+                )
+                .first()
+            )
+
+            if not option:
+                raise ValueError("Invalid option selected.")
+
+            is_correct = option.is_correct
+
+        else:
+            accepted_answers = (
+                db.query(DailyQuizAcceptedAnswer)
+                .filter(
+                    DailyQuizAcceptedAnswer.question_id == question.id
+                )
+                .all()
+            )
+
+            user_answer = submitted_answer.strip().casefold()
+
+            is_correct = any(
+                user_answer == answer.accepted_answer.strip().casefold()
+                for answer in accepted_answers
+            )
+
+        # Step 6: Create or update the answer record
+        answer = existing_answer
+
+        if not answer:
+            answer = DailyQuizAnswer(
+                attempt_id=attempt.id,
+                question_id=question.id,
+                attempt_count=1
+            )
+            db.add(answer)
+
+        else:
+            answer.attempt_count += 1
+
+        answer.is_correct = is_correct
+        answer.selected_option_id = selected_option_id
+        answer.submitted_answer = submitted_answer
+
+        # Step 7: Calculate and award XP only once
+        xp_earned = 0
+
+        if is_correct and answer.xp_earned == 0:
+
+            if answer.attempt_count == 1:
+                xp_earned = 10
+            else:
+                xp_earned = 5
+
+            answer.xp_earned = xp_earned
+            user.xp += xp_earned
+
+        # Step 8: Save changes
+        db.commit()
+        db.refresh(answer)
+        db.refresh(user)
+
+        # Step 9: Return answer feedback
+        return {
+            "question_id": question.id,
+            "is_correct": answer.is_correct,
+            "attempt_count": answer.attempt_count,
+            "xp_earned": xp_earned,
+            "total_xp": user.xp,
+            "explanation": question.explanation
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+
 
     
 #checking whether user complete quiz questions or not 
