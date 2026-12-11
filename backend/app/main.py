@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 from .database import engine ,Base
-from  .import models
+from  app import models
 from  app.auth.router import router as auth_router
 from app.vocabulary.router import router as vocabulary_router
 
